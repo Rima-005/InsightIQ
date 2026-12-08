@@ -86,3 +86,105 @@ print("\n--- CHURN VS TENURE ---")
 print(
     df.groupby("Churn")["tenure"].mean()
 )
+import plotly.express as px
+
+# Chart 1: Customer Churn Distribution
+churn_counts = df["Churn"].value_counts().reset_index()
+churn_counts.columns = ["Churn", "Customers"]
+
+fig1 = px.bar(
+    churn_counts,
+    x="Churn",
+    y="Customers",
+    color="Churn",
+    title="Customer Churn Distribution",
+    text="Customers"
+)
+
+fig1.show()
+
+
+# Chart 2: Monthly Charges vs Churn
+fig2 = px.box(
+    df,
+    x="Churn",
+    y="MonthlyCharges",
+    color="Churn",
+    title="Monthly Charges vs Customer Churn"
+)
+
+fig2.show()
+
+
+# Chart 3: Tenure vs Churn
+fig3 = px.box(
+    df,
+    x="Churn",
+    y="tenure",
+    color="Churn",
+    title="Customer Tenure vs Churn"
+)
+
+fig3.show()
+# Contract Type vs Churn Rate
+
+contract_churn = df.groupby("Contract")["Churn"].apply(
+    lambda x: (x == "Yes").mean() * 100
+).reset_index(name="ChurnRate")
+
+print("\n--- CONTRACT TYPE VS CHURN RATE ---")
+print(contract_churn)
+
+# Visualize
+fig4 = px.bar(
+    contract_churn,
+    x="Contract",
+    y="ChurnRate",
+    color="Contract",
+    title="Churn Rate by Contract Type",
+    text_auto=".2f"
+)
+
+fig4.show()
+
+# Payment Method vs Churn Rate
+
+payment_churn = df.groupby("PaymentMethod")["Churn"].apply(
+    lambda x: (x == "Yes").mean() * 100
+).reset_index(name="ChurnRate")
+
+print("\n--- PAYMENT METHOD VS CHURN RATE ---")
+print(payment_churn)
+
+# Visualization
+fig5 = px.bar(
+    payment_churn,
+    x="PaymentMethod",
+    y="ChurnRate",
+    color="PaymentMethod",
+    title="Churn Rate by Payment Method",
+    text_auto=".2f"
+)
+
+fig5.show()
+
+# Internet Service vs Churn Rate
+
+internet_churn = df.groupby("InternetService")["Churn"].apply(
+    lambda x: (x == "Yes").mean() * 100
+).reset_index(name="ChurnRate")
+
+print("\n--- INTERNET SERVICE VS CHURN RATE ---")
+print(internet_churn)
+
+# Visualization
+fig6 = px.bar(
+    internet_churn,
+    x="InternetService",
+    y="ChurnRate",
+    color="InternetService",
+    title="Churn Rate by Internet Service",
+    text_auto=".2f"
+)
+
+fig6.show()
