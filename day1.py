@@ -188,3 +188,226 @@ fig6 = px.bar(
 )
 
 fig6.show()
+
+
+# --- TENURE GROUP ANALYSIS ---
+
+# Divide customers into tenure groups
+bins = [0, 12, 24, 36, 48, 72]
+
+labels = [
+    "0-12 Months",
+    "13-24 Months",
+    "25-36 Months",
+    "37-48 Months",
+    "49-72 Months"
+]
+
+df["TenureGroup"] = pd.cut(
+    df["tenure"],
+    bins=bins,
+    labels=labels,
+    include_lowest=True
+)
+
+# Calculate churn rate for each group
+tenure_churn = df.groupby(
+    "TenureGroup",
+    observed=False
+)["Churn"].apply(
+    lambda x: (x == "Yes").mean() * 100
+).reset_index(name="ChurnRate")
+
+print("\n--- TENURE GROUP VS CHURN RATE ---")
+print(tenure_churn)
+
+
+# --- TENURE GROUP CUSTOMER COUNTS ---
+
+tenure_summary = df.groupby(
+    "TenureGroup",
+    observed=False
+).agg(
+    TotalCustomers=("Churn", "size"),
+    ChurnedCustomers=(
+        "Churn",
+        lambda x: (x == "Yes").sum()
+    ),
+    ChurnRate=(
+        "Churn",
+        lambda x: (x == "Yes").mean() * 100
+    )
+).reset_index()
+
+print("\n--- DETAILED TENURE ANALYSIS ---")
+print(tenure_summary.round(2))
+
+
+# --- TENURE + MONTHLY CHARGES ANALYSIS ---
+
+# Divide monthly charges into 3 equal-sized groups
+df["MonthlyChargeGroup"] = pd.qcut(
+    df["MonthlyCharges"],
+    q=3,
+    labels=["Low", "Medium", "High"]
+)
+
+# Analyse both variables together
+combined_analysis = df.groupby(
+    ["TenureGroup", "MonthlyChargeGroup"],
+    observed=True
+).agg(
+    TotalCustomers=("Churn", "size"),
+    ChurnedCustomers=(
+        "Churn",
+        lambda x: (x == "Yes").sum()
+    ),
+    ChurnRate=(
+        "Churn",
+        lambda x: (x == "Yes").mean() * 100
+    )
+).reset_index()
+
+print("\n--- TENURE + MONTHLY CHARGES ANALYSIS ---")
+print(combined_analysis.round(2))
+
+# Pivot table for heatmap
+heatmap_data = combined_analysis.pivot(
+    index="TenureGroup",
+    columns="MonthlyChargeGroup",
+    values="ChurnRate"
+)
+
+fig8 = px.imshow(
+    heatmap_data,
+    text_auto=".2f",
+    aspect="auto",
+    color_continuous_scale="RdYlGn_r",
+    title="Churn Rate: Tenure vs Monthly Charges",
+    labels={
+        "x": "Monthly Charge Group",
+        "y": "Tenure Group",
+        "color": "Churn Rate (%)"
+    }
+)
+
+fig8.show()
+
+# --- CUSTOMER COUNTS IN EACH SEGMENT ---
+
+print("\n--- CUSTOMER COUNTS IN EACH SEGMENT ---")
+
+customer_count_table = combined_analysis.pivot(
+    index="TenureGroup",
+    columns="MonthlyChargeGroup",
+    values="TotalCustomers"
+)
+
+print(customer_count_table)
+
+# --- CHURNED CUSTOMERS BY SEGMENT ---
+
+churn_count_table = combined_analysis.pivot(
+    index="TenureGroup",
+    columns="MonthlyChargeGroup",
+    values="ChurnedCustomers"
+)
+
+print("\n--- CHURNED CUSTOMERS BY SEGMENT ---")
+print(churn_count_table)
+
+# --- MONTHLY CHARGES ASSOCIATED WITH CHURNED CUSTOMERS ---
+
+churned_df = df[df["Churn"] == "Yes"]
+
+revenue_risk = churned_df.groupby(
+    ["TenureGroup", "MonthlyChargeGroup"],
+    observed=True
+).agg(
+    ChurnedCustomers=("customerID", "count"),
+    MonthlyChargesAtRisk=("MonthlyCharges", "sum"),
+    AverageMonthlyCharge=("MonthlyCharges", "mean")
+).reset_index()
+
+print("\n--- MONTHLY CHARGES AT RISK ---")
+print(revenue_risk.round(2))
+
+# --- MONTHLY CHARGES AT RISK HEATMAP ---
+
+risk_heatmap = revenue_risk.pivot(
+    index="TenureGroup",
+    columns="MonthlyChargeGroup",
+    values="MonthlyChargesAtRisk"
+)
+
+fig9 = px.imshow(
+    risk_heatmap,
+    text_auto=".2f",
+    aspect="auto",
+    color_continuous_scale="Reds",
+    title="Monthly Charges Associated with Churn by Segment",
+    labels={
+        "x": "Monthly Charge Group",
+        "y": "Tenure Group",
+        "color": "Monthly Charges"
+    }
+)
+
+fig9.show()
+
+# --- CHI-SQUARE TEST: TENURE VS CHURN ---
+
+from scipy.stats import chi2_contingency
+
+# Create a contingency table
+contingency_table = pd.crosstab(
+    df["TenureGroup"],
+    df["Churn"]
+)
+
+print("\n--- CONTINGENCY TABLE ---")
+print(contingency_table)
+
+# Perform Chi-Square test
+chi2, p_value, dof, expected = chi2_contingency(
+    contingency_table
+)
+
+print("\n--- CHI-SQUARE TEST RESULTS ---")
+print("Chi-Square Statistic:", chi2)
+print("P-value:", p_value)
+print("Degrees of Freedom:", dof)
+
+# Interpret the result
+alpha = 0.05
+
+if p_value < alpha:
+    print("Result: Reject the Null Hypothesis")
+    print("There is a statistically significant association.")
+else:
+    print("Result: Fail to Reject the Null Hypothesis")
+    print("There is not enough evidence of an association.")
+
+# --- CRAMER'S V: ASSOCIATION STRENGTH ---
+
+import numpy as np
+
+n = contingency_table.to_numpy().sum()
+
+min_dimension = min(
+    contingency_table.shape[0] - 1,
+    contingency_table.shape[1] - 1
+)
+
+cramers_v = np.sqrt(
+    chi2 / (n * min_dimension)
+)
+
+print("\n--- CRAMER'S V RESULT ---")
+print("Cramer's V:", cramers_v)
+
+# Check expected frequency assumption
+print(
+    "Minimum expected frequency:",
+    expected.min()
+)
